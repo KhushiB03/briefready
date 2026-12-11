@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BriefReady - Project Intake Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideInLeft {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(16, 185, 129, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.8); }
+        }
+        .animate-fade-in { animation: fadeIn 0.6s ease-in-out; }
+        .animate-slide-in-left { animation: slideInLeft 0.5s ease-out; }
+        .animate-slide-in-right { animation: slideInRight 0.5s ease-out; }
+        .animate-slide-up { animation: slideUp 0.5s ease-out; }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-glow { animation: glow 2s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-slate-100 min-h-screen">
+    <div id="app"></div>
+
+    <script>
+        // Application State
+        const state = {
+            rawInput: '',
+            projectDomain: 'To be confirmed',
+            clientProfile: 'To be confirmed',
+            items: [],
+            briefNotes: '',
+            activeTab: 'matrix',
+            clientQuestions: []
+        };
+
+        const DOMAINS = [
+            'Web & Landing Pages',
+            'ECommerce & Retail',
+            'SaaS & Web Applications',
+            'Mobile Apps (iOS/Android)',
+            'Creative / Design & Branding',
+            'Automation & AI Workflows',
+            'To be confirmed'
+        ];
+
+        const PROFILES = [
+            'Solo Founder / Early Startup',
+            'SMB / Local Business',
+            'Enterprise / Corporate Division',
+            'Non-Technical Individual',
+            'Agency White-Label Partner',
+            'To be confirmed'
+        ];
+
+        const AMBIGUITY_LEXICON = new Set([
+            'modern', 'clean', 'fast', 'scalable', 'robust', 'intuitive', 'seamless', 'elegant',
+            'sophisticated', 'professional', 'user-friendly', 'cutting-edge', 'state-of-the-art',
+            'best practices', 'industry-standard', 'high-quality', 'enterprise-grade', 'next-gen'
+        ]);
+
+        // Extraction Logic
+        function extractSpecs(text) {
+            const items = [];
+            const patterns = [
+                /(?:pages?|screens?|features?|functionality)[\s:]*([^.!?]+)/gi,
+                /(?:design|visual|brand|style|color)[\s:]*([^.!?]+)/gi,
+                /(?:browser|device|platform|support)[\s:]*([^.!?]+)/gi,
+                /(?:deadline|budget|timeline)[\s:]*([^.!?]+)/gi
+            ];
+
+            patterns.forEach((pattern, idx) => {
+                let match;
+                while ((match = pattern.exec(text)) !== null) {
+                    const tracks = ['Functional', 'Creative', 'Technical', 'Timeline'];
+                    items.push({
+                        id: `item-${items.length}`,
+                        track: tracks[idx],
+                        content: match[1].trim(),
+                        status: text.toLowerCase().includes(match[1].toLowerCase()) ? 'Confirmed' : 'Unclear',
+                        citation: match[1].trim()
+                    });
+                }
+            });
+
+            return items;
+        }
+
+        function handleInputChange(e) {
+            const text = e.target.value;
+            state.rawInput = text;
+            state.items = extractSpecs(text);
+            render();
+        }
+
+        function handleDomainChange(e) {
+            state.projectDomain = e.target.value;
+            render();
+        }
+
+        function handleProfileChange(e) {
+            state.clientProfile = e.target.value;
+            render();
+        }
+
+        function handleReset() {
+            state.rawInput = '';
+            state.projectDomain = 'To be confirmed';
+            state.clientProfile = 'To be confirmed';
+            state.items = [];
+            state.briefNotes = '';
+            state.clientQuestions = [];
+            render();
+        }
+
+        function handleGenerateQuestions() {
+            const questions = [];
+            state.items.forEach((item, idx) => {
+                if (item.status === 'Unclear') {
+                    questions.push({
+                        id: `q-${idx}`,
+                        question: `Can you clarify: "${item.content}"?`,
+                        priority: 'High',
+                        track: item.track
+                    });
+                }
+            });
+            state.clientQuestions = questions;
+            state.activeTab = 'questions';
+            render();
+        }
+
+        function handleCopyBrief(format) {
+            let content = `# Project Brief\n\nDomain: ${state.projectDomain}\nProfile: ${state.clientProfile}\n\n`;
+            state.items.forEach(item => {
+                content += `- ${item.content} [${item.status}]\n`;
+            });
+            navigator.clipboard.writeText(content);
+            alert('Copied to clipboard!');
+        }
+
+        function handleTabChange(tab) {
+            state.activeTab = tab;
+            render();
+        }
+
+        function render() {
+            const confirmedCount = state.items.filter(i => i.status === 'Confirmed').length;
+            const unclearCount = state.items.filter(i => i.status === 'Unclear').length;
+            const missingCount = state.items.filter(i => i.status === 'Missing').length;
+
+            const html = `
+                <div class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+                    <!-- Animated Background -->
+                    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+                        <div class="absolute top-20 left-10 w-72 h-72 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-float"></div>
+                        <div class="absolute top-40 right-10 w-72 h-72 bg-amber-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-float" style="animation-delay: 2s;"></div>
+                        <div class="absolute -bottom-8 left-20 w-72 h-72 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-float" style="animation-delay: 4s;"></div>
+                    </div>
+
+                    <!-- Main Content -->
+                    <div class="relative z-10 max-w-7xl mx-auto px-4 py-6">
+                        <!-- Header -->
+                        <div class="mb-8 animate-slide-in-left">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="p-3 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-lg shadow-lg animate-glow">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                    </svg>
+                                </div>
+                                <h1 class="text-5xl font-bold bg-gradient-to-r from-emerald-400 via-blue-400 to-amber-400 bg-clip-text text-transparent">
+                                    BriefReady
+                                </h1>
+                            </div>
+                            <p class="text-slate-300 text-lg ml-14">
+                                ✨ Zero-Assumption Project Intake & Ambiguity Audit Workspace
+                            </p>
+                        </div>
+
+                        <!-- Context Header -->
+                        <div class="animate-slide-in-right bg-gradient-to-r from-slate-800/50 via-slate-800/50 to-slate-900/50 backdrop-blur-xl rounded-2xl shadow-2xl p-6 border border-slate-700/50 mb-8">
+                            <div class="flex items-center gap-3 mb-6">
+                                <div class="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg">
+                                    <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M10.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/>
+                                        <path fill-rule="evenodd" d="M0 10a10 10 0 1120 0 10 10 0 01-20 0zm11-7a1 1 0 10-2 0v3.6L7.8 7.4a1 1 0 00-1.4 1.4l4 4a1 1 0 001.4 0l4-4a1 1 0 00-1.4-1.4L11 6.6V3z" clip-rule="evenodd"/>
+                                    </svg>
+                                </div>
+                                <h3 class="text-lg font-bold text-white">Project Context</h3>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-300 mb-2">🎯 Project Domain</label>
+                                    <select onchange="handleDomainChange(event)" class="w-full px-4 py-3 bg-slate-900/50 border-2 border-slate-600/50 rounded-xl focus:border-emerald-500 focus:outline-none text-slate-100 font-medium transition-all duration-300 hover:border-slate-500/50 cursor-pointer">
+                                        ${DOMAINS.map(d => `<option value="${d}" ${state.projectDomain === d ? 'selected' : ''}>${d}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-300 mb-2">👤 Client Profile</label>
+                                    <select onchange="handleProfileChange(event)" class="w-full px-4 py-3 bg-slate-900/50 border-2 border-slate-600/50 rounded-xl focus:border-amber-500 focus:outline-none text-slate-100 font-medium transition-all duration-300 hover:border-slate-500/50 cursor-pointer">
+                                        ${PROFILES.map(p => `<option value="${p}" ${state.clientProfile === p ? 'selected' : ''}>${p}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button onclick="handleReset()" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-red-500/20 to-red-600/20 hover:from-red-500/30 hover:to-red-600/30 text-red-300 hover:text-red-200 font-medium text-sm rounded-lg border border-red-500/30 hover:border-red-500/50 transition-all duration-300">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 1119.414 1.414.999.999 0 11-1.414-1.414A5.002 5.002 0 005.1 5.1V3a1 1 0 01-1-1zm5 9a1 1 0 100-2 1 1 0 000 2zm4 0a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg>
+                                    Reset Workspace
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Main Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Left Pane -->
+                            <div class="animate-slide-in-left bg-gradient-to-br from-slate-800/50 to-slate-900/50 backdrop-blur-xl rounded-2xl shadow-2xl p-6 border border-slate-700/50 hover:border-slate-600/50 transition-all duration-300" style="animation-delay: 0.2s;">
+                                <div class="flex items-center gap-3 mb-6">
+                                    <div class="p-2 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg">
+                                        <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M5.5 13a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.3A4.5 4.5 0 1113.5 13H11V9.413l1.293 1.293a1 1 0 001.414-1.414l-3-3a1 1 0 00-1.414 0l-3 3a1 1 0 001.414 1.414L9 9.414V13H5.5z"/></svg>
+                                    </div>
+                                    <div>
+                                        <h2 class="text-xl font-bold text-white">Raw Request Input</h2>
+                                        <p class="text-sm text-slate-400">Paste your client message</p>
+                                    </div>
+                                </div>
+
+                                <div class="relative mb-6">
+                                    <textarea
+                                        onchange="handleInputChange(event)"
+                                        placeholder="📝 Paste your raw client message here..."
+                                        class="w-full h-64 p-4 bg-slate-900/50 border-2 border-slate-600/50 rounded-xl focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 resize-none font-mono text-sm text-slate-100 placeholder-slate-500 transition-all duration-300 hover:border-slate-500/50"
+                                    >${state.rawInput}</textarea>
+                                </div>
+
+                                ${state.rawInput ? `
+                                    <div class="grid grid-cols-3 gap-3 mb-6 animate-slide-up">
+                                        <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 text-center hover:bg-emerald-500/20 transition-all duration-200">
+                                            <div class="text-2xl font-bold text-emerald-400">${confirmedCount}</div>
+                                            <div class="text-xs text-emerald-300">Confirmed</div>
+                                        </div>
+                                        <div class="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-center hover:bg-amber-500/20 transition-all duration-200">
+                                            <div class="text-2xl font-bold text-amber-400">${unclearCount}</div>
+                                            <div class="text-xs text-amber-300">Unclear</div>
+                                        </div>
+                                        <div class="bg-slate-500/10 border border-slate-500/30 rounded-lg p-3 text-center hover:bg-slate-500/20 transition-all duration-200">
+                                            <div class="text-2xl font-bold text-slate-400">${missingCount}</div>
+                                            <div class="text-xs text-slate-300">Missing</div>
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- Right Pane -->
+                            <div class="animate-slide-in-right bg-gradient-to-br from-slate-800/50 to-slate-900/50 backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[600px] border border-slate-700/50 hover:border-slate-600/50 transition-all duration-300" style="animation-delay: 0.3s;">
+                                <!-- Tabs -->
+                                <div class="flex border-b border-slate-700/50 bg-slate-900/30">
+                                    <button onclick="handleTabChange('matrix')" class="flex-1 px-4 py-4 font-medium text-sm transition-all duration-300 flex items-center justify-center gap-2 ${state.activeTab === 'matrix' ? 'bg-gradient-to-r from-emerald-500/20 to-emerald-600/20 text-emerald-300 border-b-2 border-emerald-500 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'}">
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"/></svg>
+                                        4-Track Matrix
+                                    </button>
+                                    <button onclick="handleTabChange('brief')" class="flex-1 px-4 py-4 font-medium text-sm transition-all duration-300 flex items-center justify-center gap-2 ${state.activeTab === 'brief' ? 'bg-gradient-to-r from-emerald-500/20 to-emerald-600/20 text-emerald-300 border-b-2 border-emerald-500 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'}">
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5.5 13a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.3A4.5 4.5 0 1113.5 13H11V9.413l1.293 1.293a1 1 0 001.414-1.414l-3-3a1 1 0 00-1.414 0l-3 3a1 1 0 001.414 1.414L9 9.414V13H5.5z"/></svg>
+                                        Brief & Checklist
+                                    </button>
+                                    <button onclick="handleTabChange('questions')" class="flex-1 px-4 py-4 font-medium text-sm transition-all duration-300 flex items-center justify-center gap-2 ${state.activeTab === 'questions' ? 'bg-gradient-to-r from-emerald-500/20 to-emerald-600/20 text-emerald-300 border-b-2 border-emerald-500 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'}">
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V5z"/></svg>
+                                        Client Questions
+                                    </button>
+                                </div>
+
+                                <!-- Tab Content -->
+                                <div class="flex-1 overflow-y-auto p-6 space-y-4">
+                                    ${state.activeTab === 'matrix' ? `
+                                        <div class="space-y-6">
+                                            ${['Functional', 'Creative', 'Technical', 'Timeline'].map((track, idx) => {
+                                                const trackItems = state.items.filter(i => i.track === track);
+                                                return `
+                                                    <div class="animate-slide-up" style="animation-delay: ${idx * 0.1}s;">
+                                                        <div class="flex items-center gap-3 mb-4 p-3 bg-gradient-to-r ${['from-blue-500 to-blue-600', 'from-purple-500 to-purple-600', 'from-pink-500 to-pink-600', 'from-cyan-500 to-cyan-600'][idx]} rounded-lg">
+                                                            <h3 class="font-bold text-white text-sm uppercase tracking-wide">${track}</h3>
+                                                            <div class="ml-auto bg-white/20 px-2 py-1 rounded text-xs font-semibold text-white">${trackItems.length}</div>
+                                                        </div>
+                                                        ${trackItems.length === 0 ? `
+                                                            <div class="text-slate-400 text-sm italic p-4 bg-slate-800/30 rounded-lg border border-slate-700/50">
+                                                                No ${track.toLowerCase()} specifications detected.
+                                                            </div>
+                                                        ` : `
+                                                            <div class="space-y-3">
+                                                                ${trackItems.map((item, itemIdx) => `
+                                                                    <div class="p-4 rounded-lg border ${item.status === 'Confirmed' ? 'bg-emerald-500/10 border-emerald-500' : 'bg-amber-500/10 border-amber-500'} hover:shadow-lg transition-all duration-300 animate-slide-up" style="animation-delay: ${(idx * 0.1) + (itemIdx * 0.05)}s;">
+                                                                        <div class="flex items-start gap-3">
+                                                                            <div class="text-sm">
+                                                                                ${item.status === 'Confirmed' ? '✅' : '⚠️'}
+                                                                            </div>
+                                                                            <div class="flex-1">
+                                                                                <p class="text-slate-100 font-medium">${item.content}</p>
+                                                                                <p class="text-xs text-slate-400 mt-2 italic">💬 "${item.citation}"</p>
+                                                                            </div>
+                                                                            <span class="text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap ${item.status === 'Confirmed' ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-500/50' : 'bg-amber-500/30 text-amber-200 border border-amber-500/50'}">
+                                                                                ${item.status}
+                                                                            </span>
+                                                                        </div>
+                                                                    </div>
+                                                                `).join('')}
+                                                            </div>
+                                                        `}
+                                                    </div>
+                                                `;
+                                            }).join('')}
+                                        </div>
+                                    ` : state.activeTab === 'brief' ? `
+                                        <div class="space-y-6">
+                                            <div>
+                                                <label class="block text-sm font-semibold text-slate-300 mb-3">📝 Brief Notes</label>
+                                                <textarea placeholder="Add notes..." class="w-full h-32 p-4 bg-slate-900/50 border-2 border-slate-600/50 rounded-xl focus:border-emerald-500 focus:outline-none resize-none text-sm text-slate-100 placeholder-slate-500 transition-all duration-300 hover:border-slate-500/50"></textarea>
+                                            </div>
+                                            <div class="bg-gradient-to-r from-emerald-500/10 to-emerald-600/10 p-5 rounded-xl border border-emerald-500/30">
+                                                <h4 class="font-semibold text-emerald-300 mb-4">Export Brief</h4>
+                                                <div class="grid grid-cols-3 gap-3">
+                                                    <button onclick="handleCopyBrief('markdown')" class="bg-gradient-to-r from-blue-500 to-blue-600 hover:shadow-lg text-white py-2 px-3 rounded-lg font-medium text-sm transition-all duration-300">📝 Markdown</button>
+                                                    <button onclick="handleCopyBrief('email')" class="bg-gradient-to-r from-purple-500 to-purple-600 hover:shadow-lg text-white py-2 px-3 rounded-lg font-medium text-sm transition-all duration-300">✉️ Email</button>
+                                                    <button onclick="handleCopyBrief('whatsapp')" class="bg-gradient-to-r from-green-500 to-green-600 hover:shadow-lg text-white py-2 px-3 rounded-lg font-medium text-sm transition-all duration-300">💬 WhatsApp</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ` : `
+                                        <div class="space-y-4">
+                                            ${state.clientQuestions.length === 0 ? `
+                                                <div class="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
+                                                    <p class="text-slate-400 text-lg">Generate questions from the 4-Track Matrix to see them here.</p>
+                                                </div>
+                                            ` : `
+                                                <h3 class="font-bold text-white text-lg">${state.clientQuestions.length} Clarification Questions</h3>
+                                                ${state.clientQuestions.map((q, idx) => `
+                                                    <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 animate-slide-up" style="animation-delay: ${idx * 0.05}s;">
+                                                        <p class="font-medium text-sm text-red-300 mb-2">${q.question}</p>
+                                                        <span class="text-xs font-bold px-2 py-1 rounded bg-red-500/30 text-red-200">${q.priority} Priority</span>
+                                                    </div>
+                                                `).join('')}
+                                            `}
+                                        </div>
+                                    `}
+                                </div>
+
+                                <!-- Action Button -->
+                                ${state.activeTab === 'matrix' && state.items.length > 0 ? `
+                                    <div class="border-t border-slate-700/50 p-4 bg-slate-900/50">
+                                        <button onclick="handleGenerateQuestions()" class="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white py-3 rounded-xl font-semibold transition-all duration-300 hover:shadow-lg hover:shadow-emerald-500/30 flex items-center justify-center gap-2">
+                                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 17v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.381z" clip-rule="evenodd"/></svg>
+                                            Generate Client Questions
+                                        </button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('app').innerHTML = html;
+        }
+
+        // Initial render
+        render();
+    </script>
+</body>
+</html>
